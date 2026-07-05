@@ -6,11 +6,18 @@ export interface ProxmoxNodeConfig {
   tokenSecret: string;
 }
 
+export interface MinioConfig {
+  endpoint: string;
+  accessKey: string;
+  secretKey: string;
+}
+
 export interface DashboardConfig {
   nodes: ProxmoxNodeConfig[];
   port: number;
   tokenId: string;
   k3s: { apiUrl: string; token: string } | null;
+  minio: MinioConfig | null;
 }
 
 interface ParsedNodeRef {
@@ -84,11 +91,19 @@ export function getConfig(): DashboardConfig {
   const k3sApiUrl = process.env.K3S_API_URL;
   const k3sToken = process.env.K3S_API_TOKEN;
 
+  const minioEndpoint = process.env.MINIO_ENDPOINT;
+  const minioAccessKey = process.env.MINIO_ACCESS_KEY;
+  const minioSecretKey = process.env.MINIO_SECRET_KEY;
+
   cached = {
     nodes: resolveNodeSecrets(parseNodeRefs(nodesRaw)),
     port: Number(process.env.PROXMOX_PORT ?? 8006),
     tokenId,
     k3s: k3sApiUrl && k3sToken ? { apiUrl: k3sApiUrl, token: k3sToken } : null,
+    minio:
+      minioEndpoint && minioAccessKey && minioSecretKey
+        ? { endpoint: minioEndpoint, accessKey: minioAccessKey, secretKey: minioSecretKey }
+        : null,
   };
   return cached;
 }

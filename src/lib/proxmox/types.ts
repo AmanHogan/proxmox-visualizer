@@ -2,6 +2,13 @@
 
 export type NodeState = "online" | "offline";
 
+export interface StorageSummary {
+  storage: string;
+  usedBytes: number;
+  totalBytes: number;
+  type: string;
+}
+
 export interface VmSummary {
   vmid: number;
   name: string;
@@ -22,6 +29,7 @@ export interface NodeSummary {
   uptimeSeconds: number | null;
   loadavg: [string, string, string] | null;
   vms: VmSummary[];
+  storage: StorageSummary[];
   error: string | null;
 }
 
@@ -48,4 +56,17 @@ export interface ProxmoxQemuEntry {
 
 export interface ProxmoxQemuResponse {
   data: ProxmoxQemuEntry[];
+}
+
+/** Raw shape of one entry in `GET /nodes/{node}/storage`. */
+export interface ProxmoxStorageEntry {
+  storage: string;
+  used: number;
+  total: number;
+  type: string;
+  active?: number;
+}
+
+export interface ProxmoxStorageResponse {
+  data: ProxmoxStorageEntry[];
 }

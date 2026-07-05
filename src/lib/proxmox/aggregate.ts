@@ -5,6 +5,8 @@ import type {
   NodeSummary,
   ProxmoxNodeStatusResponse,
   ProxmoxQemuResponse,
+  ProxmoxStorageResponse,
+  StorageSummary,
   VmSummary,
 } from "@/lib/proxmox/types";
 
@@ -30,9 +32,10 @@ function normalizeVmStatus(status: string): VmSummary["status"] {
  */
 async function fetchNodeSummary(name: string, host: string, tokenSecret: string): Promise<NodeSummary> {
   try {
-    const [statusRes, qemuRes] = await Promise.all([
+    const [statusRes, qemuRes, storageRes] = await Promise.all([
       proxmoxFetch<ProxmoxNodeStatusResponse>(host, `/nodes/${name}/status`, tokenSecret),
       proxmoxFetch<ProxmoxQemuResponse>(host, `/nodes/${name}/qemu`, tokenSecret),
+      proxmoxFetch<ProxmoxStorageResponse>(host, `/nodes/${name}/storage`, tokenSecret),
     ]);
 
     const vms: VmSummary[] = qemuRes.data.map((vm) => ({
@@ -46,16 +49,31 @@ async function fetchNodeSummary(name: string, host: string, tokenSecret: string)
     }));
     vms.sort((a, b) => a.vmid - b.vmid);
 
+    // Sort by name — the API returns storage in arbitrary order, which made
+    // rows jump around between polls.
+    const storage: StorageSummary[] = storageRes.data
+      .filter((s) => s.total > 0)
+      .map((s) => ({
+        storage: s.storage,
+        usedBytes: s.used,
+        totalBytes: s.total,
+        type: s.type,
+      }))
+      .sort((a, b) => a.storage.localeCompare(b.storage));
+
     return {
       name,
       host,
       state: "online",
       cpuFraction: statusRes.data.cpu,
-      memUsedBytes: statusRes.data.memory.used,
+      // Use total-free rather than `used` — Linux page cache inflates `used`
+      // significantly on idle nodes, making RAM look 80%+ when it's mostly cache.
+      memUsedBytes: statusRes.data.memory.total - statusRes.data.memory.free,
       memTotalBytes: statusRes.data.memory.total,
       uptimeSeconds: statusRes.data.uptime,
       loadavg: statusRes.data.loadavg,
       vms,
+      storage,
       error: null,
     };
   } catch (error) {
@@ -69,6 +87,7 @@ async function fetchNodeSummary(name: string, host: string, tokenSecret: string)
       uptimeSeconds: null,
       loadavg: null,
       vms: [],
+      storage: [],
       error: describeError(error),
     };
   }
